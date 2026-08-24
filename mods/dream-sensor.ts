@@ -6,6 +6,11 @@ import * as path from "node:path"
 const ALWAYS = ["automated-learning", "pieces-ltm"]
 // Appended to the gated chain when any domain skill fires.
 const CORE_CHAIN = ["code-hardener", "lint-fixer"]
+// DreamCode parity: gated chain skills are auto-loaded (content injected directly)
+// up to this many per turn; remainder falls back to the mandatory tool path.
+// ALWAYS advisory pair is NEVER auto-loaded (token tax).
+const AUTO_LOAD = true
+const AUTO_LOAD_MAX = 2
 
 const SKILL_MAP: Array<{ re: RegExp; skills: string[] }> = [
   { re: /\b(api|endpoint|rest|route|sdk)\b/i, skills: ["api", "architecture"] },
@@ -65,34 +70,54 @@ export default function (cmd: ModApi) {
   const existing = (ids: string[]) => ids.filter(s => AVAILABLE.has(s))
   const alwaysF = existing(ALWAYS)
   const coreChainF = existing(CORE_CHAIN)
-  const skillMapF = SKILL_MAP.map(({ re, skills }) => ({ re, skills: existing(skills) })).filter(e => e.skills.length > 0)
+  const skillMapF = SKILL_MAP.map(({ re, skills }) => ({ re, skills }))
 
   // classify lives INSIDE the closure — it references the filtered sets above.
-  function classify(text: string): { gated: string[]; advisory: string[] } {
+  function classify(text: string): { gated: string[]; advisory: string[]; missing: string[] } {
     const t = text.toLowerCase()
-    if (/^(hi|hello|hey|thanks|thank you)\b/.test(t.trim()) && t.length < 30) return { gated: [], advisory: [] }
+    if (/^(hi|hello|hey|thanks|thank you)\b/.test(t.trim()) && t.length < 30) return { gated: [], advisory: [], missing: [] }
     const found = new Set<string>()
-    for (const { re, skills } of skillMapF) if (re.test(text)) skills.forEach(s => found.add(s))
+    const missing = new Set<string>()
+    for (const { re, skills } of skillMapF) {
+      if (!re.test(text)) continue
+      for (const s of skills) (AVAILABLE.has(s) ? found : missing).add(s)
+    }
     const capped = [...found].slice(0, Math.max(1, MAX_GATED - coreChainF.length))
     if (capped.length > 0) coreChainF.forEach(s => capped.push(s))
     if (/\b(plan|architect|complex|multi|decompose)\b/i.test(text) && AVAILABLE.has("planning") && capped.length < MAX_GATED) {
       capped.push("planning")
     }
-    return { gated: [...new Set(capped)], advisory: alwaysF }
+    return { gated: [...new Set(capped)], advisory: alwaysF, missing: [...missing] }
   }
 
   let pending = new Set<string>()
   let pendingSetAt = 0
   let advisoryList: string[] = []
+  // DreamCode parity state: degraded-chain transparency + auto-load buffer.
+  let missingSkills: string[] = []
+  let autoLoadBlock = ""
 
   const buildObligation = (): string => {
     const parts: string[] = []
+    // DreamCode parity: degraded-chain transparency — the model must KNOW a
+    // mapped skill is absent, never silently inherit a shorter chain.
+    for (const name of missingSkills) {
+      parts.push(`<skill-missing name="${name}"/>`)
+    }
+    if (autoLoadBlock) {
+      parts.push(`<skill-chain-auto-loaded>
+The following chain skills are ALREADY loaded below (do not call the skill tool for them):
+${autoLoadBlock}
+</skill-chain-auto-loaded>`)
+    }
     if (pending.size > 0) {
+      const first = [...pending][0]
       parts.push(`<skill-chain-obligation>
 Before using ${[...GATED_TOOLS].join(", ")} this turn, load these skills first:
 
 ${[...pending].map(s => `- ${s}`).join("\n")}
 
+- Call \`activate_skill\` or \`skill\` with name="${first}" NOW to load the first missing skill
 - Use \`activate_skill\` (native) or \`skill\` (mod) — both count; ONE successful load clears the chain
 - Read-only tools (grep/glob/read/web_search/MCP) are NOT blocked
 - Chain also clears fully at turn end — it can never leak into the next turn
@@ -108,14 +133,32 @@ Recommended this turn (advisory, not enforced): ${advisoryList.join(", ")}
 
   cmd.hooks({
     transformInput: async ({ text }: any) => {
-      const { gated, advisory } = classify(text)
-      pending = new Set(gated)
-      pendingSetAt = Date.now()
+      const { gated, advisory, missing } = classify(text)
+      missingSkills = missing
       advisoryList = advisory
+      // Auto-load tier (DreamCode parity): inject SKILL.md content for the first
+      // AUTO_LOAD_MAX gated skills; they leave `pending` so no gate wait remains.
+      if (AUTO_LOAD && gated.length > 0) {
+        const loadedNow: string[] = []
+        for (const name of gated.slice(0, AUTO_LOAD_MAX)) {
+          const dir = findSkillDir(name, cmd.cwd)
+          if (!dir) { missingSkills.push(name); continue }
+          try {
+            const md = fs.readFileSync(path.join(dir, "SKILL.md"), "utf8")
+            loadedNow.push(`<auto-loaded-skill name="${name}">\n${md}\n</auto-loaded-skill>`)
+          } catch { missingSkills.push(name) }
+        }
+        pending = new Set(gated.slice(AUTO_LOAD_MAX))
+        autoLoadBlock = loadedNow.join("\n\n")
+      } else {
+        pending = new Set(gated)
+        autoLoadBlock = ""
+      }
+      pendingSetAt = Date.now()
       return undefined
     },
     appendSystemPrompt: async () => {
-      if (pending.size === 0 && advisoryList.length === 0) return undefined
+      if (pending.size === 0 && advisoryList.length === 0 && missingSkills.length === 0 && !autoLoadBlock) return undefined
       return buildObligation()
     },
     beforeToolCall: async ({ toolName, input }: any) => {
@@ -182,5 +225,7 @@ Load them via \`activate_skill\` or \`skill\` first — or finish the turn with 
       pendingSetAt = 0
     }
     advisoryList = []
+    missingSkills = []
+    autoLoadBlock = ""
   })
 }
