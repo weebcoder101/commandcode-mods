@@ -96,6 +96,9 @@ export default function (cmd: ModApi) {
   // DreamCode parity state: degraded-chain transparency + auto-load buffer.
   let missingSkills: string[] = []
   let autoLoadBlock = ""
+  // Seam guard: transformContext receives FULL history every internal cycle;
+  // classify only when the newest user text is genuinely new.
+  let lastClassifiedText = ""
 
   const buildObligation = (): string => {
     const parts: string[] = []
@@ -131,8 +134,34 @@ Recommended this turn (advisory, not enforced): ${advisoryList.join(", ")}
     return parts.join("\n\n")
   }
 
+  const extractLastUserText = (msgs: any[]): string => {
+    if (!Array.isArray(msgs)) return ""
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i]
+      if (m?.role !== "user") continue
+      if (typeof m.content === "string") return m.content
+      if (Array.isArray(m.content)) {
+        const txt = m.content.filter((p: any) => p?.type === "text").map((p: any) => p.text ?? "").join(" ")
+        if (txt.trim()) return txt
+      }
+    }
+    return ""
+  }
+
   cmd.hooks({
-    transformInput: async ({ text }: any) => {
+    // PROVEN SEAM (hook-probe 2026-08-24): transformContext is the only ModApi
+    // hook that carries session messages. transformInput does NOT fire for
+    // session turns (CLI-input only) — classification lives here.
+    transformContext: async (e: any) => {
+      // CONTRACT (crash forensics 2026-08-24): the hook's return value REPLACES
+      // the messages array downstream. Returning undefined here IS the
+      // "Cannot read properties of undefined (reading 'map')" crash.
+      // Always return the array — modified or not.
+      const msgs = e?.messages ?? []
+      try {
+        const text = extractLastUserText(msgs)
+        if (!text.trim() || text === lastClassifiedText) return msgs
+      lastClassifiedText = text
       const { gated, advisory, missing } = classify(text)
       missingSkills = missing
       advisoryList = advisory
@@ -155,7 +184,10 @@ Recommended this turn (advisory, not enforced): ${advisoryList.join(", ")}
         autoLoadBlock = ""
       }
       pendingSetAt = Date.now()
-      return undefined
+        return msgs
+      } catch (err: any) {
+        return msgs
+      }
     },
     appendSystemPrompt: async () => {
       if (pending.size === 0 && advisoryList.length === 0 && missingSkills.length === 0 && !autoLoadBlock) return undefined
@@ -219,13 +251,15 @@ Load them via \`activate_skill\` or \`skill\` first — or finish the turn with 
     },
   })
 
-  cmd.on("turn_start", () => {
-    if (pending.size > 0) {
-      pending = new Set()
-      pendingSetAt = 0
-    }
+  // Lifecycle (dream-gate lesson): turn_start fires on EVERY internal tool-result
+  // cycle — clearing there would drop a pending chain mid-turn. run_start is the
+  // true user-message boundary: chains die when the next user message arrives.
+  cmd.on("run_start", () => {
+    pending = new Set()
+    pendingSetAt = 0
     advisoryList = []
     missingSkills = []
     autoLoadBlock = ""
+    lastClassifiedText = ""
   })
 }
