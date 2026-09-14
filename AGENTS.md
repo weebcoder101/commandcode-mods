@@ -19,7 +19,9 @@
 
 ## Current Test Branch
 
-- `test-v1.4.x` — current active development branch, forked from `stable-release` at v1.4.0
+- `test-v1.5.x` — current active development branch, forked from `stable-release` at v1.4.0
+- `test-v1.4.x`, `test-v1.4.3` — previous test branches, retained.
+- *(Corrected 2026-09-11: HEAD was documented as `test-v1.4.x`. Measured HEAD = `test-v1.5.x` @ `9e0346631`.)*
 
 ---
 

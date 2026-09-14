@@ -1,0 +1,6 @@
+# Workflow preferences
+
+- Evaluates Command Code features relative to competitor parity and community claims (e.g., OpenCode, Discord discussions); interested in whether a perceived gap is Command Code-specific or shared across coding harnesses. Confidence: 0.75
+- Works in a WSL2 (Windows Subsystem for Linux) environment with WSLg/GUI support and Node.js; when recommending or installing desktop apps or CLIs, account for WSL/Linux compatibility (e.g., the user asked whether a Windows/macOS desktop app could be installed in WSL). Confidence: 0.85
+- When producing a document the user will copy-paste or use externally, write it as a file to the Windows Downloads folder at `/mnt/c/Users/ronya/Downloads` in WSL (i.e., `C:\Users\ronya\Downloads`) — they explicitly asked for a deliverable output there so they could grab it. Confidence: 0.85
+- Values backup redundancy for important personal data (taste files, soul/identity files, consolidated memory) — wants a "second home" for any single-copy personal file, whether a dated archive or a committed copy in a repo, and keeps `.bak` recovery copies (e.g. `SOUL.md.pre-unescape.bak`). Treats "only one copy, actively being written, not version-controlled" as a real risk worth flagging proactively, not just when asked. Confidence: 0.8

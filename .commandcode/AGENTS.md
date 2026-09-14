@@ -1,7 +1,12 @@
 # Command Code Harness — DreamCode Faithful Port
 
 > **Source:** DreamCode `AGENTS.md` (435 lines, Aug 2026) faithfully ported to Command Code (CMDC) ModApi.
-> **Scope:** USER GLOBAL — `~/.commandcode/AGENTS.md` is the main CMDC entry. Project-level mirror at `.commandcode/AGENTS.md` (without > **Status:** MCPs 4/4, Skills 69/69, Mods 1/3 (dream-gate live) — see Import Log below.
+> **Scope:** USER GLOBAL — `~/.commandcode/AGENTS.md` is the main CMDC entry. Project-level mirror at `.commandcode/AGENTS.md` (without the Sumati persona).
+> **Status (corrected 2026-09-11 — the Import Log below is HISTORY, not status):**
+> MCPs 4/4 · Skills — the count varies by directory; measure it, never quote a number from a doc.
+> Measured: `dreamcode/.opencode/skills` 32 · `dreamcode/.commandcode/skills` 3 · `~/.dreamcode/skills` 39 · `~/.config/dreamcode/skills` 38 · `~/.commandcode/skills` 37 · `~/.agents/skills` 49.
+> **Mods 0/3 live.** `dream-gate.ts` (28 KB) sits in `~/.commandcode/mods-disabled/` — the gate is NOT running.
+> Active in `~/.commandcode/mods/`: `crash-guard.ts`, `dream-sensor.ts`, `dream-skills.ts`.
 > **Do not edit DreamCode's `AGENTS.md` — this is the CMDC port.**
 
 ## Import Log (2026-08-20)
@@ -14,9 +19,9 @@
 Verified: `cmd mcp list` → 4 enabled, local scope
 
 **Skills (Agent Skills spec https://agentskills.io):**
-- Project `.commandcode/skills/` — 34 (from `.dreamcode/skills/`)
-- Global `~/.commandcode/skills/` — 35 (from `~/.config/dreamcode/skills/` + 2 extras: customize-opencode, deslop)
-- Total 69, all `cmd skills list` validated, progressive disclosure (metadata → SKILL.md → references)
+- Project `.commandcode/skills/` — **3** (measured 2026-09-11; documented as 34, which is stale)
+- Global `~/.commandcode/skills/` — 37; `~/.dreamcode/skills/` — 39; `~/.config/dreamcode/skills/` — 38; `~/.agents/skills/` — 49
+- *(Superseded 2026-09-11: the old "Global 35 / Total 69" figures were a point-in-time count of a copy operation, not a standing fact. Use the measured numbers above.)*
 
 **Mods (`~/.commandcode/mods/` via ModApi `cmd.hooks`/`cmd.addTool`):**
 - `dream-gate.ts` — Mutating guard (write_file/edit_file) — PLAN_MARKER_RE + per-file Set + turn_start reset — `cmd mods list` shows 1, headless test: tool_hook_blocked without plan, tool_completed with `## Approach/Correlations/Verification` in same message — see `docs/RESUME-HANDOFF-2026-08-20.md` §5C
@@ -61,7 +66,9 @@ Verified: `cmd mcp list` → 4 enabled, local scope
 
 ## Current Test Branch
 
-- `test-v1.4.x` — current active development branch, forked from `stable-release` at v1.4.0
+- `test-v1.5.x` — current active development branch, forked from `stable-release` at v1.4.0
+- `test-v1.4.x`, `test-v1.4.3` — previous test branches, retained.
+- *(Corrected 2026-09-11: HEAD was documented as `test-v1.4.x`. Measured HEAD = `test-v1.5.x` @ `9e0346631`.)*
 
 ---
 
